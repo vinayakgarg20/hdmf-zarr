@@ -1,5 +1,10 @@
 # HDMF-ZARR Changelog
 
+## Upcoming
+
+### Fixed
+- Fixed Zarr-to-Zarr export dropping the shards of sharded datasets and compressing datasets written without compression. @vinayakgarg20 [#431](https://github.com/hdmf-dev/hdmf-zarr/pull/431)
+
 ## 0.14.1 (December 17, 2026)
 
 ### Fixed
