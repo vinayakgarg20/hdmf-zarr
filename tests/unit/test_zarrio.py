@@ -642,6 +642,23 @@ class TestCopyArray(TestCase):
         self.assertEqual(dest[()], 3.14)
         self.assertEqual(dest.shape, ())
 
+    def test_copy_keeps_shards(self):
+        source = zarr.create_array(
+            zarr.storage.MemoryStore(), shape=(10, 7), chunks=(2, 3), shards=(4, 6), dtype="i4", fill_value=0
+        )
+        source[:] = np.arange(70).reshape(10, 7)
+        dest = ZarrIO._copy_array(source, self._dest_group(), "x")
+        self.assertEqual(dest.shards, (4, 6))
+        self.assertEqual(dest.chunks, (2, 3))
+        np.testing.assert_array_equal(dest[:], source[:])
+
+    def test_copy_keeps_uncompressed(self):
+        source = zarr.create_array(zarr.storage.MemoryStore(), shape=(4,), chunks=(2,), dtype="i4", compressors=None)
+        source[:] = np.arange(4)
+        dest = ZarrIO._copy_array(source, self._dest_group(), "x")
+        self.assertEqual(dest.compressors, ())
+        np.testing.assert_array_equal(dest[:], source[:])
+
 
 class TestCompoundStringWidthCheck(ZarrStoreTestCase):
     """

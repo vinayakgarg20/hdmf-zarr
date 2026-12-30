@@ -1326,19 +1326,25 @@ class ZarrIO(HDMFIO):
             compressors = ZarrIO._to_v3_codecs(source.compressors)
             if compressors:
                 kwargs["compressors"] = compressors
+        elif hasattr(source, "compressors"):
+            # Without this, zarr would compress the copy of an uncompressed array with its default codec
+            kwargs["compressors"] = None
         if hasattr(source, "filters") and source.filters:
             filters = ZarrIO._to_v3_codecs(source.filters)
             if filters:
                 kwargs["filters"] = filters
         if hasattr(source, "fill_value"):
             kwargs["fill_value"] = source.fill_value
+        if getattr(source, "shards", None) is not None:
+            kwargs["shards"] = source.shards
 
         dest = dest_group.create_array(**kwargs)
 
-        # Copy the data one chunk region at a time so that peak memory is bounded to a
-        # single chunk rather than decompressing the entire (possibly multi-GB) array into
+        # Copy the data one chunk region at a time (one shard if the array is sharded, because
+        # each write to part of a shard rewrites the whole shard) so that peak memory is bounded
+        # to a single region rather than decompressing the entire (possibly multi-GB) array into
         # a single in-memory ndarray, which would risk OOM when exporting large datasets.
-        chunks = dest.chunks
+        chunks = dest.shards or dest.chunks
         chunk_ranges = [range(0, dim, max(cs, 1)) for dim, cs in zip(source.shape, chunks)]
         for start in itertools.product(*chunk_ranges):
             region = tuple(slice(s, min(s + cs, dim)) for s, cs, dim in zip(start, chunks, source.shape))
